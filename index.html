@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>You Have Unread Letters</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #0e0906;
+      --candle-warm: #ff9d42;
+      --candle-soft: rgba(255, 157, 66, 0.22);
+      --env-cream: #f4ead8;
+      --env-shadow: #d7c5a5;
+      --wax-red: #9e1b24;
+      --wax-dark: #6b0f15;
+      --wax-highlight: #d9414c;
+      --paper-bg: #fbf6ec;
+      --paper-fold: rgba(140, 108, 70, 0.14);
+      --ink: #231f20;
+      --pink-hl: rgba(255, 158, 198, 0.52);
+      --blue-hl: rgba(145, 224, 240, 0.52);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-dark);
+      color: #fff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ambient candlelit room backdrop */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(255, 165, 79, 0.18) 0%, rgba(120, 58, 18, 0.12) 34%, rgba(14, 9, 6, 0.96) 76%),
+        linear-gradient(180deg, #170e08 0%, #0b0705 100%);
+      pointer-events: none;
+    }
+
+    .candle-glow {
+      position: fixed;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(255, 174, 88, 0.26) 0%, rgba(255, 128, 36, 0.08) 48%, transparent 72%);
+      filter: blur(18px);
+      animation: flicker 4.5s ease-in-out infinite;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    @keyframes flicker {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.92; }
+      25% { transform: translate(-49%, -51%) scale(1.05); opacity: 1; }
+      50% { transform: translate(-51%, -49%) scale(0.97); opacity: 0.85; }
+      75% { transform: translate(-50%, -50%) scale(1.03); opacity: 0.96; }
+    }
+
+    /* Floating dust motes */
+    .motes {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .mote {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(255, 210, 155, 0.55);
+      box-shadow: 0 0 6px rgba(255, 185, 105, 0.7);
+      animation: floatMote linear infinite;
+    }
+
+    @keyframes floatMote {
+      0% { transform: translateY(105vh) translateX(0); opacity: 0; }
+      15% { opacity: 0.8; }
+      85% { opacity: 0.6; }
+      100% { transform: translateY(-10vh) translateX(24px); opacity: 0; }
+    }
+
+    /* Top bar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      pointer-events: none;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(24, 17, 12, 0.68);
+      backdrop-filter: blur(10px);
+      color: #f6ead6;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(45, 31, 21, 0.85);
+      transform: scale(1.05);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main container */
+    .stage {
+      position: relative;
+      z-index: 5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 72px 18px 48px;
+    }
+
+    /* Envelope View */
+    .envelope-screen {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .envelope-screen.hidden {
+      display: none;
+    }
+
+    .header-kicker {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: clamp(1.55rem, 6vw, 2rem);
+      color: #f5e6cf;
+      margin: 0 0 28px;
+      letter-spacing: 0.01em;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .envelope-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 330px;
+      aspect-ratio: 4 / 3;
+      perspective: 1100px;
+      cursor: pointer;
+      margin-bottom: 24px;
+    }
+
+    .envelope-body {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(160deg, #f8efe0 0%, #ead9bc 100%);
+      border-radius: 10px;
+      box-shadow:
+        0 22px 45px rgba(0, 0, 0, 0.65),
+        0 0 38px rgba(255, 152, 58, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      overflow: visible;
+    }
+
+    /* Inner pocket & letter peek */
+    .letter-peek {
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      top: 10%;
+      bottom: 8%;
+      background: var(--paper-bg);
+      border-radius: 6px;
+      box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.12);
+      z-index: 1;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 14px;
+      color: #6b5b4b;
+      font-family: 'Cormorant Garamond', serif;
+      font-style: italic;
+      font-size: 0.95rem;
+    }
+
+    .envelope-wrapper.opening .letter-peek {
+      transform: translateY(-42%);
+    }
+
+    /* Side and bottom flaps */
+    .env-left, .env-right, .env-bottom {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      border-radius: 10px;
+    }
+
+    .env-left {
+      background: linear-gradient(135deg, #efe1c6 0%, #dfd0b2 100%);
+      clip-path: polygon(0 0, 52% 52%, 0 100%);
+    }
+
+    .env-right {
+      background: linear-gradient(225deg, #ead9ba 0%, #d8c6a5 100%);
+      clip-path: polygon(100% 0, 48% 52%, 100% 100%);
+    }
+
+    .env-bottom {
+      background: linear-gradient(0deg, #dcc8a6 0%, #f1e5ce 100%);
+      clip-path: polygon(0 100%, 50% 45%, 100% 100%);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Top flap */
+    .env-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 56%;
+      background: linear-gradient(180deg, #fbf3e4 0%, #e7d5b5 100%);
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      transform-origin: top center;
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.34, 1.2, 0.64, 1);
+      z-index: 4;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.14));
+    }
+
+    .envelope-wrapper.opening .env-top {
+      transform: rotateX(165deg);
+      z-index: 0;
+    }
+
+    /* Wax Seal */
+    .wax-seal {
+      position: absolute;
+      left: 50%;
+      top: 53%;
+      transform: translate(-50%, -50%);
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, var(--wax-highlight) 0%, var(--wax-red) 52%, var(--wax-dark) 100%);
+      box-shadow:
+        0 6px 14px rgba(0, 0, 0, 0.42),
+        inset 0 2px 4px rgba(255, 195, 195, 0.35),
+        inset 0 -3px 6px rgba(45, 4, 8, 0.65);
+      display: grid;
+      place-items: center;
+      z-index: 6;
+      transition: transform 0.35s ease, opacity 0.35s ease;
+      animation: sealPulse 2.6s ease-in-out infinite;
+    }
+
+    .wax-seal::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 210, 210, 0.28);
+    }
+
+    .wax-initial {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      font-size: 1.85rem;
+      color: rgba(255, 226, 226, 0.88);
+      text-shadow: 0 1px 2px rgba(40, 0, 0, 0.75);
+      line-height: 1;
+      transform: translateY(-1px);
+    }
+
+    @keyframes sealPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.06); }
+    }
+
+    .envelope-wrapper.opening .wax-seal {
+      animation: none;
+      transform: translate(-50%, -95%) scale(0.75) rotate(-18deg);
+      opacity: 0;
+    }
+
+    .envelope-caption {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 1.3rem;
+      color: #f3e3ca;
+      margin: 4px 0 6px;
+    }
+
+    .tap-hint {
+      font-size: 0.78rem;
+      color: rgba(245, 228, 202, 0.62);
+      letter-spacing: 0.04em;
+    }
+
+    /* Opened Letter View */
+    .letter-screen {
+      display: none;
+      width: 100%;
+      max-width: 440px;
+      flex-direction: column;
+      align-items: center;
+      animation: letterReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .letter-screen.active {
+      display: flex;
+    }
+
+    @keyframes letterReveal {
+      0% { opacity: 0; transform: translateY(26px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .paper-sheet {
+      width: 100%;
+      background:
+        linear-gradient(90deg, transparent 0%, rgba(135, 102, 62, 0.06) 49.5%, rgba(95, 70, 40, 0.14) 50%, rgba(135, 102, 62, 0.06) 50.5%, transparent 100%),
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.65), transparent 45%),
+        var(--paper-bg);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 26px 24px 32px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.72),
+        0 0 1px rgba(255, 255, 255, 0.25);
+      position: relative;
+    }
+
+    .paper-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid rgba(35, 31, 32, 0.1);
+      padding-bottom: 10px;
+      margin-bottom: 22px;
+    }
+
+    .dear-line {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.25rem;
+      color: #3a332d;
+      margin: 0;
+    }
+
+    .monogram-faint {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 1.35rem;
+      color: rgba(158, 27, 36, 0.28);
+    }
+
+    .handwriting-body {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(1.55rem, 5.4vw, 1.85rem);
+      line-height: 1.48;
+      font-weight: 600;
+      color: #201c1d;
+    }
+
+    .hl-pink {
+      background: linear-gradient(104deg, transparent 1%, var(--pink-hl) 3%, var(--pink-hl) 97%, transparent 99%);
+      padding: 1px 5px;
+      border-radius: 4px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .hl-blue {
+      background: linear-gradient(104deg, transparent 1%, var(--blue-hl) 3%, var(--blue-hl) 97%, transparent 99%);
+      padding: 1px 5px;
+      border-radius: 4px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .heart-doodle {
+      display: flex;
+      justify-content: center;
+      margin: 22px 0 8px;
+    }
+
+    .paper-divider {
+      border: 0;
+      border-top: 1px dashed rgba(35, 31, 32, 0.18);
+      margin: 28px 0 22px;
+    }
+
+    .twist-box {
+      background: linear-gradient(180deg, rgba(162, 232, 245, 0.42) 0%, rgba(168, 235, 160, 0.35) 100%);
+      border-radius: 10px;
+      padding: 18px 16px 14px;
+      text-align: center;
+    }
+
+    .twist-text {
+      font-family: 'Caveat', cursive;
+      font-size: clamp(1.55rem, 5.3vw, 1.82rem);
+      line-height: 1.32;
+      font-weight: 600;
+      margin: 0 0 12px;
+      color: #1e1b1c;
+    }
+
+    .letter-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      width: 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f8ede0;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Editor Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #1b1512;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 20px;
+      color: #fff;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-card h3 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 5px;
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .field textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: #c82834;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f3e8d8;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #241c17;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 80;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg"></div>
+  <div class="candle-glow"></div>
+  <div class="motes" id="motes"></div>
+
+  <div class="topbar">
+    <button class="icon-btn" id="reopenEnvelopeBtn" title="Close / Replay Envelope" aria-label="Close or replay envelope">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+      </svg>
+    </button>
+
+    <button class="icon-btn" id="openEditorBtn" title="Customize Letter" aria-label="Customize letter">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9"></path>
+        <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <main class="stage">
+    <!-- Sealed Envelope Stage -->
+    <section class="envelope-screen" id="envelopeScreen">
+      <h1 class="header-kicker" id="topKicker">You have unread letters.</h1>
+
+      <div class="envelope-wrapper" id="envelopeWrapper" role="button" tabindex="0" aria-label="Tap to break the wax seal and open the letter">
+        <div class="envelope-body">
+          <div class="letter-peek">
+            <span>Tap to unseal...</span>
+          </div>
+          <div class="env-left"></div>
+          <div class="env-right"></div>
+          <div class="env-bottom"></div>
+          <div class="env-top"></div>
+
+          <div class="wax-seal" id="waxSeal">
+            <span class="wax-initial" id="waxInitial">I</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="envelope-caption" id="envelopeCaption">List of what I don't like about you</p>
+      <span class="tap-hint">Tap the wax seal to open</span>
+    </section>
+
+    <!-- Opened Letter Stage -->
+    <section class="letter-screen" id="letterScreen">
+      <article class="paper-sheet">
+        <div class="paper-header">
+          <p class="dear-line" id="dearLine">Dear Zazuna,</p>
+          <span class="monogram-faint" id="monogramFaint">I</span>
+        </div>
+
+        <div class="handwriting-body" id="letterBody"></div>
+
+        <div class="heart-doodle" aria-hidden="true">
+          <svg width="56" height="50" viewBox="0 0 64 58">
+            <path d="M32 52 C32 52 6 34 6 17 C6 9 12 4 19 4 C25 4 29.5 7.5 32 12 C34.5 7.5 39 4 45 4 C52 4 58 9 58 17 C58 34 32 52 32 52 Z"
+                  fill="#ff4fd8" stroke="#4a2c18" stroke-width="3.2" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <hr class="paper-divider" />
+
+        <div class="twist-box">
+          <p class="twist-text" id="twistText"></p>
+          <svg width="170" height="74" viewBox="0 0 220 96" aria-hidden="true">
+            <!-- Left stick figure -->
+            <circle cx="42" cy="54" r="11" fill="#fff" stroke="#1e1b1c" stroke-width="2.6" />
+            <circle cx="39" cy="52" r="1.6" fill="#1e1b1c" />
+            <circle cx="46" cy="52" r="1.6" fill="#1e1b1c" />
+            <path d="M40 57 C41 60, 45 60, 46 57" fill="none" stroke="#1e1b1c" stroke-width="2" stroke-linecap="round" />
+            <line x1="46" y1="64" x2="76" y2="74" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" />
+            <line x1="56" y1="68" x2="42" y2="86" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" />
+            <line x1="68" y1="71" x2="88" y2="85" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" />
+            <line x1="54" y1="67" x2="50" y2="52" stroke="#1e1b1c" stroke-width="2.5" stroke-linecap="round" />
+
+            <!-- Right stick figure -->
+            <circle cx="136" cy="24" r="11" fill="#b7f4ff" stroke="#1e1b1c" stroke-width="2.6" />
+            <path d="M131 20 L135 22 M141 20 L137 22" stroke="#1e1b1c" stroke-width="2" stroke-linecap="round" />
+            <path d="M132 26 Q136 31 140 26" fill="none" stroke="#1e1b1c" stroke-width="2" stroke-linecap="round" />
+            <line x1="136" y1="35" x2="136" y2="64" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" />
+            <polyline points="136,42 108,24" fill="none" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="136,42 164,24" fill="none" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="106" cy="22" r="5" fill="#ff5ce6" />
+            <circle cx="166" cy="22" r="5" fill="#ff5ce6" />
+            <polyline points="136,64 122,88" fill="none" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="136,64 150,88" fill="none" stroke="#1e1b1c" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </article>
+
+      <div class="letter-actions">
+        <button class="pill-btn" id="copyShareBtn">Copy Share Link</button>
+        <button class="pill-btn" id="editFromBottomBtn">Edit Message</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Editor Modal -->
+  <div class="modal-backdrop" id="editorModal" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <div class="modal-card">
+      <h3 id="editorTitle">Customize Your Letter</h3>
+
+      <div class="field">
+        <label for="inputRecipient">Recipient Name</label>
+        <input id="inputRecipient" type="text" placeholder="Zazuna" />
+      </div>
+
+      <div class="field">
+        <label for="inputInitial">Wax Seal Letter (1 character)</label>
+        <input id="inputInitial" type="text" maxlength="2" placeholder="I" />
+      </div>
+
+      <div class="field">
+        <label for="inputSubtitle">Envelope Subtitle</label>
+        <input id="inputSubtitle" type="text" placeholder="List of what I don't like about you" />
+      </div>
+
+      <div class="field">
+        <label for="inputBody">Main Letter (one line per highlighted strip)</label>
+        <textarea id="inputBody"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="inputTwist">Plot Twist / Punchline</label>
+        <textarea id="inputTwist"></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" id="resetDefaultBtn" type="button">Reset</button>
+        <button class="btn-secondary" id="closeModalBtn" type="button">Cancel</button>
+        <button class="btn-primary" id="saveLetterBtn" type="button">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_DATA = {
+      recipient: "Zazuna",
+      initial: "I",
+      subtitle: "List of what I don't like about you",
+      lines: [
+        "Dear Zazuna, you're actually the worst.",
+        "I can't go five minutes without thinking about you,",
+        "I stay up way too late talking to you, and",
+        "when you are asleep i am awake thinking about you.",
+        "every time we say goodbye I already wanna see you again.",
+        "You've made me ridiculously clingy and it's entirely your fault.",
+        "I hope you're happy with yourself. I love you, idiot."
+      ],
+      twist: "You're only a 6/10\nCuz you stole the other\n4 pieces of my heart"
+    };
+
+    function encodeState(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = "";
+      bytes.forEach((b) => (bin += String.fromCharCode(b)));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function decodeState(str) {
+      const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+      const bin = atob(b64 + pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function loadData() {
+      try {
+        const hash = window.location.hash || "";
+        const match = hash.match(/data=([A-Za-z0-9\-_]+)/);
+        if (match && match[1]) {
+          const parsed = decodeState(match[1]);
+          return {
+            recipient: parsed.recipient || DEFAULT_DATA.recipient,
+            initial: (parsed.initial || DEFAULT_DATA.initial).slice(0, 2),
+            subtitle: parsed.subtitle || DEFAULT_DATA.subtitle,
+            lines: Array.isArray(parsed.lines) && parsed.lines.length ? parsed.lines : DEFAULT_DATA.lines,
+            twist: parsed.twist || DEFAULT_DATA.twist
+          };
+        }
+      } catch (_) {}
+      return { ...DEFAULT_DATA, lines: [...DEFAULT_DATA.lines] };
+    }
+
+    let currentData = loadData();
+
+    const envelopeScreen = document.getElementById("envelopeScreen");
+    const envelopeWrapper = document.getElementById("envelopeWrapper");
+    const letterScreen = document.getElementById("letterScreen");
+    const waxInitial = document.getElementById("waxInitial");
+    const monogramFaint = document.getElementById("monogramFaint");
+    const envelopeCaption = document.getElementById("envelopeCaption");
+    const dearLine = document.getElementById("dearLine");
+    const letterBody = document.getElementById("letterBody");
+    const twistText = document.getElementById("twistText");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function escapeHtml(s) {
+      return s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderLetter(data) {
+      const cleanName = (data.recipient || "You").trim();
+      const cleanInitial = (data.initial || cleanName[0] || "I").trim().slice(0, 2);
+
+      waxInitial.textContent = cleanInitial;
+      monogramFaint.textContent = cleanInitial;
+      envelopeCaption.textContent = data.subtitle || DEFAULT_DATA.subtitle;
+      dearLine.textContent = `Dear ${cleanName},`;
+
+      letterBody.innerHTML = data.lines
+        .map((line, idx) => {
+          const cls = idx % 2 === 0 ? "hl-pink" : "hl-blue";
+          return `<div><span class="${cls}">${escapeHtml(line)}</span></div>`;
+        })
+        .join("");
+
+      twistText.innerHTML = escapeHtml(data.twist || "").replace(/\n/g, "<br>");
+    }
+
+    function openEnvelope() {
+      if (envelopeWrapper.classList.contains("opening")) return;
+      envelopeWrapper.classList.add("opening");
+      setTimeout(() => {
+        envelopeScreen.classList.add("hidden");
+        letterScreen.classList.add("active");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }, 680);
+    }
+
+    function resetEnvelope() {
+      letterScreen.classList.remove("active");
+      envelopeScreen.classList.remove("hidden");
+      envelopeWrapper.classList.remove("opening");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    envelopeWrapper.addEventListener("click", openEnvelope);
+    envelopeWrapper.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openEnvelope();
+      }
+    });
+
+    document.getElementById("reopenEnvelopeBtn").addEventListener("click", resetEnvelope);
+
+    // Editor modal
+    const editorModal = document.getElementById("editorModal");
+    const inputRecipient = document.getElementById("inputRecipient");
+    const inputInitial = document.getElementById("inputInitial");
+    const inputSubtitle = document.getElementById("inputSubtitle");
+    const inputBody = document.getElementById("inputBody");
+    const inputTwist = document.getElementById("inputTwist");
+
+    function openEditor() {
+      inputRecipient.value = currentData.recipient;
+      inputInitial.value = currentData.initial;
+      inputSubtitle.value = currentData.subtitle;
+      inputBody.value = currentData.lines.join("\n");
+      inputTwist.value = currentData.twist;
+      editorModal.classList.add("open");
+    }
+
+    function closeEditor() {
+      editorModal.classList.remove("open");
+    }
+
+    document.getElementById("openEditorBtn").addEventListener("click", openEditor);
+    document.getElementById("editFromBottomBtn").addEventListener("click", openEditor);
+    document.getElementById("closeModalBtn").addEventListener("click", closeEditor);
+
+    editorModal.addEventListener("click", (e) => {
+      if (e.target === editorModal) closeEditor();
+    });
+
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      currentData = { ...DEFAULT_DATA, lines: [...DEFAULT_DATA.lines] };
+      renderLetter(currentData);
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      closeEditor();
+      showToast("Reset to default");
+    });
+
+    document.getElementById("saveLetterBtn").addEventListener("click", () => {
+      const lines = inputBody.value
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      currentData = {
+        recipient: inputRecipient.value.trim() || DEFAULT_DATA.recipient,
+        initial: (inputInitial.value.trim() || inputRecipient.value.trim()[0] || "I").slice(0, 2),
+        subtitle: inputSubtitle.value.trim() || DEFAULT_DATA.subtitle,
+        lines: lines.length ? lines : [...DEFAULT_DATA.lines],
+        twist: inputTwist.value.trim() || DEFAULT_DATA.twist
+      };
+
+      renderLetter(currentData);
+      const encoded = encodeState(currentData);
+      history.replaceState(null, "", `#data=${encoded}`);
+      closeEditor();
+      showToast("Letter updated!");
+    });
+
+    document.getElementById("copyShareBtn").addEventListener("click", async () => {
+      const encoded = encodeState(currentData);
+      const shareUrl = `${window.location.origin}${window.location.pathname}#data=${encoded}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("Share link copied!");
+      } catch (_) {
+        prompt("Copy this link to send:", shareUrl);
+      }
+    });
+
+    // Ambient floating dust motes
+    const motesContainer = document.getElementById("motes");
+    for (let i = 0; i < 18; i++) {
+      const mote = document.createElement("span");
+      mote.className = "mote";
+      mote.style.left = `${Math.random() * 100}%`;
+      mote.style.animationDuration = `${9 + Math.random() * 10}s`;
+      mote.style.animationDelay = `${-Math.random() * 14}s`;
+      const size = 2 + Math.random() * 2.5;
+      mote.style.width = `${size}px`;
+      mote.style.height = `${size}px`;
+      motesContainer.appendChild(mote);
+    }
+
+    renderLetter(currentData);
+  </script>
+</body>
+</html>
